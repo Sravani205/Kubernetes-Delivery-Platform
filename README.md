@@ -41,18 +41,21 @@ flowchart LR
 
 ```
 .
-├── app/            # Flask app, static site, tests, Dockerfile, raw manifests
+├── app/            # Flask app, static site, tests, Dockerfile
+├── manifests/      # Raw Kubernetes manifests (Phase 1)
 ├── helm/           # Helm chart for the app
-├── terraform/      # Terraform for the local cluster and installs
-├── ansible/        # Readiness check playbook
-├── jenkins/        # Jenkinsfile and Jenkins setup notes
-└── monitoring/     # Prometheus and Grafana configuration
+├── argocd/         # Argo CD Application (GitOps, auto-sync + self-heal)
+├── jenkins/        # Jenkinsfile (test, build, load, Helm deploy, verify) and Jenkins image
+├── terraform/      # Planned: Terraform for the local cluster and installs
+├── ansible/        # Planned: readiness check playbook
+└── monitoring/     # Planned: Prometheus and Grafana configuration
 ```
 
 ## Project status
 
 - [x] **Phase 1:** App, Docker image, local cluster with kind
-- [x] **Phase 2:** Helm chart and local Jenkins pipeline
+- [x] **Phase 2:** Helm chart (install, upgrade, rollback) and a Jenkins pipeline: test, build, load into kind, Helm deploy, verify rollout
+- [x] **GitOps:** Argo CD Application with automated sync and self-heal (a manual scale to 5 replicas was reverted; a Git change from 2 to 3 replicas rolled out automatically)
 - [ ] **Phase 3:** Terraform creates the local cluster and installs components
 - [ ] **Phase 4:** Pipeline deploys to the cluster, Gateway API 80/20 canary, Ansible readiness checks
 - [ ] **Phase 5:** Prometheus, Grafana dashboard, and an alert
@@ -104,13 +107,32 @@ docker run -p 8080:8080 delivery-app:v1
 ```bash
 kind create cluster --name dev
 kind load docker-image delivery-app:v1 --name dev
-kubectl apply -f app/manifests/deployment.yaml
+kubectl apply -f manifests/deployment.yaml
 kubectl port-forward svc/delivery-app 8080:80
 ```
 
+## Phase 2: Helm and Jenkins
+
+```bash
+# Install, upgrade, and roll back with Helm
+helm upgrade --install delivery-app helm/delivery-app --set image.tag=v1
+helm history delivery-app
+helm rollback delivery-app 1
+```
+
+The pipeline in `jenkins/Jenkinsfile` runs the tests, builds the image tagged with the Jenkins build number, loads it into kind, deploys it with Helm, and waits for the rollout to finish.
+
+## GitOps with Argo CD
+
+```bash
+kubectl apply -f argocd/application.yaml
+```
+
+Argo CD watches `helm/delivery-app` on the `main` branch. With `selfHeal: true`, any manual change in the cluster is reverted to what Git says.
+
 ## Later phases
 
-Instructions for Helm, Jenkins, Terraform, the canary release, and monitoring will be added here as each phase is completed.
+Instructions for Terraform, the canary release, Ansible checks, and monitoring will be added here as each phase is completed.
 
 ## Where this ran
 
