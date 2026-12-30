@@ -1,0 +1,43 @@
+{{- if .Values.monitoring.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ .Release.Name }}-alerts
+  labels:
+    app: {{ .Release.Name }}
+spec:
+  groups:
+    - name: {{ .Release.Name }}.rules
+      rules:
+        - alert: DeliveryAppDown
+          expr: sum(up{service="{{ .Release.Name }}"}) == 0
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ .Release.Name }} has no healthy targets"
+            description: "Prometheus cannot scrape any {{ .Release.Name }} pod for 1 minute."
+        - alert: DeliveryAppHighErrorRate
+          expr: |
+            sum(rate(http_requests_total{service="{{ .Release.Name }}",status=~"5.."}[5m]))
+              /
+            sum(rate(http_requests_total{service="{{ .Release.Name }}"}[5m]))
+              > {{ .Values.monitoring.errorRateThreshold }}
+          for: {{ .Values.monitoring.alertFor }}
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ .Release.Name }} error rate is above the SLO"
+            description: "More than {{ mulf .Values.monitoring.errorRateThreshold 100 }}% of requests are failing with 5xx errors."
+        - alert: DeliveryAppHighLatency
+          expr: |
+            histogram_quantile(0.95,
+              sum(rate(http_request_duration_seconds_bucket{service="{{ .Release.Name }}"}[5m])) by (le)
+            ) > {{ .Values.monitoring.latencyThresholdSeconds }}
+          for: {{ .Values.monitoring.alertFor }}
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ .Release.Name }} p95 latency is high"
+            description: "95th percentile latency is above {{ .Values.monitoring.latencyThresholdSeconds }}s."
+{{- end }}

@@ -2,10 +2,10 @@ replicaCount: 2
 
 image:
   repository: delivery-app
-  tag: v1
+  tag: v2
   pullPolicy: IfNotPresent
 
-appVersion: "v1"
+appVersion: "v2"
 
 resources:
   requests:
@@ -14,3 +14,9 @@ resources:
   limits:
     cpu: 200m
     memory: 128Mi
+
+monitoring:
+  enabled: true
+  errorRateThreshold: 0.01      # SLO: under 1% of requests may fail
+  latencyThresholdSeconds: 0.5  # p95 latency target
+  alertFor: 2m
