@@ -13,3 +13,10 @@ def test_version():
     r = app.test_client().get("/version")
     assert r.status_code == 200
     assert "version" in r.get_json()
+
+def test_metrics():
+    client = app.test_client()
+    client.get("/health")
+    r = client.get("/metrics")
+    assert r.status_code == 200
+    assert b"http_requests_total" in r.data
